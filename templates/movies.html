@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Browse Movies — CineMatch</title>
+  <meta name="description" content="Browse and rate movies across all genres. Your ratings power our AI recommendation engine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar" id="navbar">
+    <div class="nav-container">
+      <a href="/" class="nav-logo">
+        <span class="logo-icon">🎬</span>
+        <span class="logo-text">CineMatch</span>
+      </a>
+      <div class="nav-links">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/movies" class="nav-link active">Browse</a>
+        <a href="/recommendations" class="nav-link">Recommendations</a>
+      </div>
+      <div class="nav-rating-badge" id="nav-rating-count">
+        <span class="badge-icon">⭐</span>
+        <span id="rated-count">{{ user_ratings|length }}</span> rated
+      </div>
+    </div>
+  </nav>
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-header-bg">
+      <div class="header-orb orb-left"></div>
+      <div class="header-orb orb-right"></div>
+    </div>
+    <div class="container">
+      <h1 class="page-title">Browse Movies</h1>
+      <p class="page-subtitle">Rate movies to unlock personalised AI recommendations</p>
+      <!-- Search -->
+      <form class="search-bar" id="search-form" action="/movies" method="GET">
+        {% if selected_genre %}<input type="hidden" name="genre" value="{{ selected_genre }}" />{% endif %}
+        <span class="search-icon">🔍</span>
+        <input
+          type="text"
+          id="search-input"
+          name="q"
+          class="search-input"
+          placeholder="Search movies, genres, themes..."
+          value="{{ search_query }}"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        {% if search_query or selected_genre %}
+        <a href="/movies" class="btn btn-ghost btn-sm">Clear</a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <!-- Genre Filter Pills -->
+  <div class="genre-filter-bar" id="genre-filter-bar">
+    <div class="container">
+      <div class="genre-pills" id="genre-pills">
+        <a href="/movies{% if search_query %}?q={{ search_query }}{% endif %}"
+           class="genre-pill {% if not selected_genre %}active{% endif %}">All</a>
+        {% for genre in genres %}
+        <a href="/movies?genre={{ genre }}{% if search_query %}&q={{ search_query }}{% endif %}"
+           class="genre-pill {% if selected_genre == genre %}active{% endif %}">{{ genre }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Results info bar -->
+  <div class="results-bar">
+    <div class="container">
+      <div class="results-info">
+        <span>Showing <strong>{{ movies|length }}</strong> movies
+          {% if selected_genre %}in <em>{{ selected_genre }}</em>{% endif %}
+          {% if search_query %}matching "<em>{{ search_query }}</em>"{% endif %}
+        </span>
+      </div>
+      <div class="results-actions">
+        <span class="rating-counter">
+          ⭐ <strong id="rated-count-bar">{{ user_ratings|length }}</strong> movies rated
+        </span>
+        {% if user_ratings %}
+        <a href="/recommendations" class="btn btn-primary btn-sm">Get Recommendations →</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Movie Grid -->
+  <main class="main-content">
+    <div class="container">
+      {% if movies %}
+      <div class="movies-grid" id="movies-grid">
+        {% for movie in movies %}
+        <article class="movie-card" data-movie-id="{{ movie.id }}" data-genre="{{ movie.genre }}" id="movie-{{ movie.id }}">
+          <!-- Poster -->
+          <div class="movie-poster">
+            <img src="{{ movie.poster_url }}" class="poster-img" alt="{{ movie.title }} poster" loading="lazy" />
+            <div class="poster-hover-overlay">
+              <p class="hover-description">{{ movie.description[:150] }}...</p>
+            </div>
+          </div>
+
+          <!-- Card Body -->
+          <div class="movie-body">
+            <div class="movie-genres">
+              {% for g in movie.genre.split()[:2] %}
+              <span class="genre-tag">{{ g }}</span>
+              {% endfor %}
+            </div>
+            <h3 class="movie-title" title="{{ movie.title }}">{{ movie.title }}</h3>
+            <div class="movie-meta">
+              <span class="imdb-badge">⭐ {{ movie.avg_rating }}</span>
+              <span class="movie-year">{{ movie.year }}</span>
+            </div>
+
+            <!-- Star Rating -->
+            <div class="star-rating-container">
+              <span class="rate-label">Your rating:</span>
+              <div class="star-rating" data-movie-id="{{ movie.id }}" data-current="{{ movie.user_rating }}">
+                {% for i in range(1, 6) %}
+                <button
+                  class="star {% if movie.user_rating >= i %}star-filled{% endif %}"
+                  data-value="{{ i }}"
+                  aria-label="Rate {{ i }} out of 5 stars"
+                  title="{{ i }} star{% if i > 1 %}s{% endif %}"
+                >★</button>
+                {% endfor %}
+              </div>
+              <span class="rating-value" id="rating-val-{{ movie.id }}">
+                {% if movie.user_rating %}{{ movie.user_rating }}/5{% else %}Not rated{% endif %}
+              </span>
+            </div>
+          </div>
+
+          <!-- Rated Indicator -->
+          {% if movie.user_rating %}
+          <div class="rated-badge" id="rated-badge-{{ movie.id }}">
+            ✓ Rated {{ movie.user_rating }}/5
+          </div>
+          {% else %}
+          <div class="rated-badge rated-badge-hidden" id="rated-badge-{{ movie.id }}"></div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">🎬</div>
+        <h2>No movies found</h2>
+        <p>Try a different genre or search term.</p>
+        <a href="/movies" class="btn btn-primary">Clear Filters</a>
+      </div>
+      {% endif %}
+    </div>
+  </main>
+
+  <!-- Floating Action Button -->
+  {% if user_ratings %}
+  <div class="fab-container" id="fab-rec">
+    <a href="/recommendations" class="fab">
+      <span class="fab-icon">✨</span>
+      <span class="fab-text">Get Recommendations</span>
+      <span class="fab-count" id="fab-rated-count">{{ user_ratings|length }}</span>
+    </a>
+  </div>
+  {% else %}
+  <div class="fab-container fab-hidden" id="fab-rec">
+    <a href="/recommendations" class="fab">
+      <span class="fab-icon">✨</span>
+      <span class="fab-text">Get Recommendations</span>
+      <span class="fab-count" id="fab-rated-count">0</span>
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast">
+    <span class="toast-icon" id="toast-icon">⭐</span>
+    <span id="toast-message">Rating saved!</span>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

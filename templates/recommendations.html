@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recommendations — CineMatch</title>
+  <meta name="description" content="Your personalized AI-powered movie recommendations based on your ratings and taste profile." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar" id="navbar">
+    <div class="nav-container">
+      <a href="/" class="nav-logo">
+        <span class="logo-icon">🎬</span>
+        <span class="logo-text">CineMatch</span>
+      </a>
+      <div class="nav-links">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/movies" class="nav-link">Browse</a>
+        <a href="/recommendations" class="nav-link active">Recommendations</a>
+      </div>
+      <div class="nav-rating-badge" id="nav-rating-count">
+        <span class="badge-icon">⭐</span>
+        <span id="rated-count">{{ total_rated }}</span> rated
+      </div>
+    </div>
+  </nav>
+
+  <!-- Page Header -->
+  <div class="page-header rec-header">
+    <div class="page-header-bg">
+      <div class="header-orb orb-left"></div>
+      <div class="header-orb orb-right"></div>
+    </div>
+    <div class="container">
+      <h1 class="page-title">Your Recommendations</h1>
+      <p class="page-subtitle">
+        {% if total_rated > 0 %}
+          Based on your {{ total_rated }} rating{{ 's' if total_rated != 1 else '' }}
+          {% if seed_movie %} — seeded from <em>{{ seed_movie.title }}</em>{% endif %}
+        {% else %}
+          Rate movies to unlock personalised recommendations
+        {% endif %}
+      </p>
+
+      <!-- Algorithm Switcher -->
+      <div class="algo-switcher">
+        <a href="/recommendations?method=hybrid"
+           class="algo-btn {% if method == 'hybrid' %}active{% endif %}" id="btn-hybrid">
+          <span>⚡</span> Hybrid
+        </a>
+        <a href="/recommendations?method=content"
+           class="algo-btn {% if method == 'content' %}active{% endif %}" id="btn-content">
+          <span>🧬</span> Content-Based
+        </a>
+        <a href="/recommendations?method=collab"
+           class="algo-btn {% if method == 'collab' %}active{% endif %}" id="btn-collab">
+          <span>👥</span> Collaborative
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <main class="main-content">
+    <div class="container">
+
+      {% if total_rated == 0 %}
+      <!-- Cold start state -->
+      <div class="cold-start-state">
+        <div class="cold-start-icon">🎬</div>
+        <h2>No Ratings Yet</h2>
+        <p>Start by rating a few movies and we'll craft personalized recommendations just for you.</p>
+        <a href="/movies" class="btn btn-primary btn-large">Browse & Rate Movies</a>
+        <div class="cold-start-tip">
+          <span class="tip-icon">💡</span>
+          <span>Tip: Rate at least 3 movies for the best results.</span>
+        </div>
+      </div>
+      {% else %}
+
+      <!-- Algorithm Info Banner -->
+      <div class="algo-info-banner" id="algo-info-banner">
+        {% if method == 'hybrid' %}
+        <div class="algo-info-icon">⚡</div>
+        <div class="algo-info-text">
+          <strong>Hybrid Mode</strong> — Combining content similarity and collaborative filtering for maximum accuracy.
+        </div>
+        {% elif method == 'content' %}
+        <div class="algo-info-icon">🧬</div>
+        <div class="algo-info-text">
+          <strong>Content-Based Filtering</strong> — Finding movies similar to your highest-rated film using TF-IDF genre and description analysis.
+        </div>
+        {% else %}
+        <div class="algo-info-icon">👥</div>
+        <div class="algo-info-text">
+          <strong>Collaborative Filtering</strong> — Recommending movies loved by users with similar taste patterns to yours.
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Recommendations Grid -->
+      {% if recommendations %}
+      <div class="rec-grid" id="rec-grid">
+        {% for rec in recommendations %}
+        <article class="rec-card">
+          <!-- Rank badge -->
+          <div class="rec-rank">#{{ loop.index }}</div>
+
+          <div class="rec-poster">
+            <img src="{{ rec.poster_url }}" class="poster-img" alt="{{ rec.title }} poster" loading="lazy" />
+          </div>
+
+          <!-- Info -->
+          <div class="rec-body">
+            <div class="rec-genres">
+              {% for g in rec.genre.split()[:2] %}
+              <span class="genre-tag">{{ g }}</span>
+              {% endfor %}
+            </div>
+            <h3 class="rec-title">{{ rec.title }}</h3>
+            <p class="rec-year">{{ rec.year }}</p>
+            <p class="rec-description">{{ rec.description[:120] }}...</p>
+
+            <!-- Score bar -->
+            <div class="score-section">
+              <div class="score-header">
+                <span class="score-label">Match Score</span>
+                <span class="score-value">
+                  {% if rec.hybrid_score is defined %}
+                    {% set score_percent = (rec.hybrid_score * 100)|round|int %}
+                  {% elif rec.similarity_score is defined %}
+                    {% set score_percent = (rec.similarity_score * 100)|round|int %}
+                  {% elif rec.predicted_rating is defined %}
+                    {% set score_percent = (rec.predicted_rating / 5 * 100)|round|int %}
+                  {% else %}
+                    {% set score_percent = 0 %}
+                  {% endif %}
+                  {{ score_percent }}%
+                </span>
+              </div>
+              <div class="score-bar-track">
+                <div class="score-bar-fill" data-width="{{ [score_percent, 100]|min }}%">
+                </div>
+              </div>
+            </div>
+
+            <!-- IMDb Rating -->
+            <div class="rec-meta">
+              <span class="imdb-badge">⭐ {{ rec.avg_rating }}</span>
+              <span class="rec-reason" title="{{ rec.reason }}">{{ rec.reason[:50] }}{% if rec.reason|length > 50 %}…{% endif %}</span>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">🤔</div>
+        <h2>No recommendations found</h2>
+        <p>Try rating more movies or switch to a different algorithm.</p>
+        <a href="/movies" class="btn btn-primary">Rate More Movies</a>
+      </div>
+      {% endif %}
+
+      <!-- Rated movies summary -->
+      <div class="rated-summary" id="rated-summary">
+        <h3>Movies You've Rated</h3>
+        <p>These ratings power your recommendations.</p>
+        <div class="rated-chips">
+          {% for movie_id, rating in user_ratings.items() %}
+          <div class="rated-chip">
+            <span class="chip-rating">{{ rating }}★</span>
+            <span class="chip-id">#{{ movie_id }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="rated-actions">
+          <a href="/movies" class="btn btn-secondary btn-sm">Rate More Movies</a>
+          <button class="btn btn-danger btn-sm" id="clear-ratings-btn" onclick="clearAllRatings()">Clear All Ratings</button>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div class="toast" id="toast">
+    <span class="toast-icon" id="toast-icon">✓</span>
+    <span id="toast-message">Done!</span>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+    // Animate score bars after page load
+    window.addEventListener('load', () => {
+      document.querySelectorAll('.score-bar-fill').forEach(bar => {
+        const target = bar.dataset.width || '0%';
+        bar.style.width = '0%';
+        setTimeout(() => { bar.style.width = target; }, 300);
+      });
+      // Stagger rec card entrance
+      document.querySelectorAll('.rec-card').forEach((card, i) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(24px)';
+        setTimeout(() => {
+          card.style.opacity = '1';
+          card.style.transform = 'translateY(0)';
+        }, 100 + i * 60);
+      });
+    });
+  </script>
+</body>
+</html>
